@@ -13,8 +13,8 @@ Errors are measured after decoding, against the bytes that were sent, so a wrong
 Viterbi correction is never hidden. Only packets that pass the CRC and are accepted
 by Team 4's receiver count as delivered. Retries are off, as the brief requires.
 
-Uses Team 1 (team1.py) for the media and Team 4 (team4_packets.py) for packets.
-The radio chain is team5_standin_link.py until Teams 2 and 3 deliver theirs.
+Uses Team 1 (team1.py) for the media and Team 4 (packet_handling.py) for packets.
+The sweep uses the same localhost paging and BPSK link as transfer.py.
 """
 import argparse
 import csv
@@ -24,7 +24,9 @@ from pathlib import Path
 import numpy as np
 
 import team1
-import team4_packets as team4
+import transfer
+import team5_student1 as channel_model
+import packet_handling as team4
 
 SYMBOL_RATE = 100_000
 IQ_SAMPLE_RATE = 1_000_000
@@ -86,6 +88,7 @@ class PacketResult:
     airtime_s: float
     raw_bit_errors: int = 0   # before decoding, if the link reports it
     raw_bits: int = 0
+    frame_lost: bool = False
 
 
 class TransferMeter:
@@ -99,11 +102,14 @@ class TransferMeter:
             self.packets.append(result)
 
     def summary(self):
-        m = dict(packets_sent=len(self.packets), crc_failures=0, rejected=0,
+        m = dict(frame_losses=0, packets_sent=len(self.packets), crc_failures=0, rejected=0,
                  undetected_errors=0, bit_errors=0, raw_bit_errors=0)
         bits = raw_bits = 0
         good = {"IMAGE": {}, "AUDIO": {}}
         for p in self.packets:
+            if p.frame_lost:
+                m["frame_losses"] += 1
+                continue
             errors = count_bit_errors(p.tx_payload, p.rx_payload)
             m["bit_errors"] += errors
             bits += 8 * len(p.tx_payload)
@@ -123,6 +129,7 @@ class TransferMeter:
         m.update(
             packets_delivered=delivered,
             packet_error_rate=1 - delivered / m["packets_sent"] if m["packets_sent"] else float("nan"),
+            compared_bits=bits, raw_bits=raw_bits,
             ber=m["bit_errors"] / bits if bits else float("nan"),
             raw_ber=m["raw_bit_errors"] / raw_bits if raw_bits else float("nan"),
             good_payload_bits=good_bits,
@@ -159,6 +166,49 @@ def load_media(image=None, audio=None):
             + [("AUDIO", s, p) for s, p in sorted(chunks.items())])
 
 
+def measured_transfer(media, snr_db, mode, rng, offset_hz=0, progress=None, profile=transfer.Profile()):
+    """Measure one complete TCP session with noise on the media frames only."""
+    tiles = {i: data for kind, i, data in media if kind == "IMAGE"}
+    audio = {i: data for kind, i, data in media if kind == "AUDIO"}
+    frames = []
+
+    def impair(samples, fs):
+        # Team 5 uses mean sample power. Convert Es/N0 using the number
+        # of transmitted symbols, excluding filter tails and guard intervals.
+        modem = transfer.modem
+        active = (len(samples) - len(modem.RRC) + 1) // modem.SPS - 2 * modem.GUARD_SYMBOLS
+        sample_snr = snr_db + 10 * np.log10(active / len(samples))
+        shifted = channel_model.apply_frequency_offset(samples, offset_hz, fs)
+        return channel_model.add_awgn(shifted, sample_snr, rng)
+
+    def observe(frame, size):
+        frames.append((frame, size))
+        if progress:
+            progress(mode, len(frames))
+
+    pictures, speech, airtime = transfer.local_transfer(
+        tiles, audio, MODE_ID[mode], impair, observe, SESSION, profile)
+    meter = TransferMeter()
+    # The TCP receiver sees PAGE, the media frames in order, and END.
+    for (kind, seq, payload), (frame, size) in zip(media, frames[1:-1], strict=True):
+        total = len(tiles) if kind == "IMAGE" else len(audio)
+        sent = team4.build_packet(team4.Type[kind], SENDER, RECEIVER, SESSION,
+                                  seq, total, payload, MODE_ID[mode])
+        expected = transfer.packet_bits(sent, profile)[transfer.HEADER_BITS:]
+        actual = frame.bits[transfer.HEADER_BITS:transfer.HEADER_BITS + len(expected)]
+        lost = frame.packet is None or len(actual) != len(expected)
+        received = None if lost else frame.packet[HEADER_BYTES:]
+        group = pictures if kind == "IMAGE" else speech
+        accepted = not lost and seq in group and frame.packet[:HEADER_BYTES] == sent[:HEADER_BYTES]
+        meter.add(PacketResult(kind, seq, payload, received, not frame.error, accepted,
+                               airtime_from_samples(size, profile.fs), 0 if lost else int(np.count_nonzero(actual != expected)),
+                               0 if lost else len(expected), lost))
+    summary = meter.summary()
+    if not np.isclose(summary["media_airtime_s"], airtime):
+        raise RuntimeError("Transmit and receive frame counts disagree")
+    return summary
+
+
 def run_transfer(media, link, snr_db, mode, rng):
     """One transfer. link(packets, snr_db, mode, rng) returns one result per packet
     with .rx_packet, .crc_ok, .airtime_s (and optionally .raw_bit_errors, .raw_bits).
@@ -182,14 +232,17 @@ def run_transfer(media, link, snr_db, mode, rng):
     return meter.summary()
 
 
-def run_sweep(media, link, snrs, modes=("uncoded", "conv"), seed=1):
+def run_sweep(media, link, snrs, modes=("uncoded", "conv"), seed=1, offset_hz=0):
     """Same media at every point. Noise is seeded by (seed, SNR), so results repeat
     exactly and both modes face the same noise generator at each SNR."""
     rows = []
     for snr in snrs:
         for mode in modes:
-            rng = np.random.default_rng([seed, int(round(snr * 100)) + 10_000])
-            row = run_transfer(media, link, snr, mode, rng)
+            rng = np.random.default_rng([seed, int(round(snr * 1000)) % (2**32)])
+            if link is None:
+                row = measured_transfer(media, snr, mode, rng, offset_hz)
+            else:
+                row = run_transfer(media, link, snr, mode, rng)
             row.update(snr_db=float(snr), coding_mode=mode)
             rows.append(row)
             print(f"  {snr:5.1f} dB  {mode:8s} PER {row['packet_error_rate']:.3f}  "
@@ -199,7 +252,7 @@ def run_sweep(media, link, snrs, modes=("uncoded", "conv"), seed=1):
 
 # ---------------------------------------------------------------------- results
 
-COLUMNS = ["snr_db", "coding_mode", "raw_ber", "ber", "bit_errors", "packets_sent",
+COLUMNS = ["snr_db", "offset_hz", "seed", "coding_mode", "raw_ber", "ber", "bit_errors", "compared_bits", "raw_bits", "frame_losses", "packets_sent",
            "packets_delivered", "packet_error_rate", "crc_failures", "rejected",
            "undetected_errors", "good_payload_bits", "media_airtime_s", "useful_rate_bps",
            "tiles_recovered", "missing_speech_ms"]
@@ -224,6 +277,9 @@ def first_snr(rows, mode, condition):
 def summarize(rows):
     modes = [m for m in ("uncoded", "conv") if any(r["coding_mode"] == m for r in rows)]
     lines = ["Team 5 measurement summary", "=" * 26, ""]
+    if "offset_hz" in rows[0]:
+        lines.append(f"Media Es/N0 sweep, offset {rows[0]['offset_hz']:g} Hz, seed {rows[0]['seed']}.")
+        lines.append("PAGE, READY and END use a clean software channel.")
     need = {}
     for mode in modes:
         pts = [r for r in rows if r["coding_mode"] == mode]
@@ -239,15 +295,8 @@ def summarize(rows):
         gain = need["uncoded"] - need["conv"]
         cost = (next(r for r in rows if r["coding_mode"] == "conv")["media_airtime_s"]
                 / next(r for r in rows if r["coding_mode"] == "uncoded")["media_airtime_s"])
-        lines += [f"Coding gain at 1 % packet loss: {gain:.1f} dB for {cost:.2f}x the airtime."]
-        by = {(r["snr_db"], r["coding_mode"]): r for r in rows}
-        snrs = sorted({r["snr_db"] for r in rows})
-        cross = next((s for s in snrs if by[(s, "uncoded")]["useful_rate_bps"]
-                      > by[(s, "conv")]["useful_rate_bps"]), None)
-        if cross is not None:
-            lines += [f"Useful data rate: coded is higher below {cross:.0f} dB, uncoded from {cross:.0f} dB on.",
-                      f"Picture and speech are complete with coding from {need['conv']:.0f} dB; "
-                      f"uncoded needs about {need['uncoded']:.0f} dB."]
+        lines += [f"Difference between tested 1 % loss thresholds: {gain:.1f} dB for {cost:.2f}x the airtime."]
+    lines.append("Thresholds use only the sampled Es/N0 points. BER excludes unmeasurable frames.")
     return "\n".join(lines)
 
 
@@ -303,13 +352,13 @@ def plot_overview(rows, path):
 
     ax = axes[0, 1]
     for mode in modes:
-        ax.semilogy(*_series(rows, mode, "packet_error_rate", 0), "o-", color=COLORS[mode],
+        ax.plot(*_series(rows, mode, "packet_error_rate"), "o-", color=COLORS[mode],
                     label=LABELS[mode], **kw)
     ax.axhline(0.01, color=COLORS["theory"], linewidth=1, linestyle="--")
     ax.text(0.99, 0.012, "1 %", color=TEXT2, fontsize=8, ha="right", va="bottom",
             transform=ax.get_yaxis_transform())
-    ax.set_ylim(1e-3, 1.5)
-    _style(ax, "Packet loss (zero loss not drawn)", "Packet error rate")
+    ax.set_ylim(-0.04, 1.04)
+    _style(ax, "Packet loss", "Packet error rate")
     ax.legend(fontsize=8, frameon=False)
 
     ax = axes[0, 2]
@@ -380,7 +429,7 @@ def plot_gallery(rows, snrs, path):
             ax = axes[i, j]
             ax.imshow(team1.rebuild_image(r["good_tiles"]), cmap="gray", vmin=0, vmax=255)
             ax.set_xticks([]); ax.set_yticks([])
-            ax.set_title(f"{snr:.0f} dB: {r['tiles_recovered']}/64", fontsize=9, color=TEXT)
+            ax.set_title(f"{snr:g} dB: {r['tiles_recovered']}/64", fontsize=9, color=TEXT)
             if j == 0:
                 ax.set_ylabel(LABELS[mode], color=COLORS[mode], fontsize=10)
     fig.suptitle("Received picture (gray = missing tile)", color=TEXT, fontsize=12, x=0.01, ha="left")
@@ -399,7 +448,7 @@ def save_outputs(rows, out, gallery_count=6):
     audio_dir.mkdir(exist_ok=True)
     for r in rows:
         if r["snr_db"] in snrs:
-            team1.save_wav(audio_dir / f"{r['coding_mode']}_{r['snr_db']:+.0f}dB.wav",
+            team1.save_wav(audio_dir / f"{r['coding_mode']}_{r['snr_db']:+g}dB.wav",
                            team1.rebuild_audio(r["good_chunks"]))
     text = summarize(rows)
     (out / "summary.txt").write_text(text + "\n")
@@ -421,6 +470,13 @@ def selftest():
     assert missing_speech_ms([]) == 5000 and missing_speech_ms(range(157)) == 0
 
     media = load_media()
+    for mode in MODE_ID:
+        # A full image header is required by the receiver. Use a full tile set.
+        sample = media[:IMAGE_TILES]
+        clean = measured_transfer(sample, 35, mode, np.random.default_rng(7), 5000)
+        assert clean["tiles_recovered"] == IMAGE_TILES and clean["ber"] == 0
+        assert clean["raw_ber"] == 0 and clean["frame_losses"] == 0
+    print("PASS: coded and uncoded picture through paging, BPSK, CFO and AWGN.")
     lose = {("IMAGE", 10), ("AUDIO", 50), ("AUDIO", 156)}
 
     def faulty_link(packets, snr, mode, rng):
@@ -458,19 +514,24 @@ def main():
     s = sub.add_parser("sweep", help="SNR sweep, both coding modes, graphs and summary")
     s.add_argument("--image", type=Path, help="photo (default: myphoto.jpeg)")
     s.add_argument("--audio", type=Path, help="5 s, 8 kHz, 8-bit WAV (default: test tone)")
-    s.add_argument("--snr", type=float, nargs=3, default=(-5, 25, 1), metavar=("MIN", "MAX", "STEP"))
+    s.add_argument("--snr", type=float, nargs=3, default=(5, 11, 3), metavar=("MIN", "MAX", "STEP"))
     s.add_argument("--seed", type=int, default=1)
     s.add_argument("--out", type=Path, default=Path("output") / "team5")
+    s.add_argument("--offset-hz", type=float, default=0)
     args = parser.parse_args()
     if args.command == "test":
         selftest()
         return
-    import team5_standin_link
     lo, hi, step = args.snr
-    snrs = np.round(np.arange(lo, hi + step / 2, step), 3)
-    print("Stand-in radio chain (team5_standin_link.py) until Teams 2 and 3 deliver theirs.")
-    rows = run_sweep(load_media(args.image, args.audio), team5_standin_link.link, snrs, seed=args.seed)
+    if not np.isfinite([lo, hi, step, args.offset_hz]).all() or step < 0.001 or hi < lo:
+        parser.error("Use finite ascending SNR limits and a step of at least 0.001 dB")
+    snrs = np.round(np.arange(lo, hi + 1e-8, step), 3)
+    print("Integrated BPSK link | media Es/N0 in dB | clean paging")
+    rows = run_sweep(load_media(args.image, args.audio), None, snrs,
+                     seed=args.seed, offset_hz=args.offset_hz)
     print()
+    for row in rows:
+        row.update(offset_hz=args.offset_hz, seed=args.seed)
     print(save_outputs(rows, args.out))
     print(f"\nResults in {args.out.resolve()}: overview.png, pictures.png, sweep.csv, summary.txt, audio/")
 

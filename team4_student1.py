@@ -19,7 +19,7 @@ import argparse
 import logging
 import random
 import socket
-import struct
+import packet_handling as packets
 import threading
 import time
 from dataclasses import dataclass, field
@@ -28,21 +28,8 @@ from typing import Callable, Protocol
 
 logger = logging.getLogger(__name__)
 
-MAX_PAYLOAD_BYTES = 256
-# Network-order 16-byte header stub (replaceable by Team 4 Student 2's parser):
-# msg_type(1B), source_id(2B), dest_id(2B), session_id(4B),
-# seq_num(2B), total_packets(2B), payload_length(2B), coding_mode(1B)
-_HEADER_STRUCT = struct.Struct("!BHHIHHHB")
-
-
-class MessageType(IntEnum):
-    """Message types defined in Section 5 of the project brief."""
-
-    PAGE = 1
-    READY = 2
-    IMAGE = 3
-    AUDIO = 4
-    END = 5
+MAX_PAYLOAD_BYTES = packets.MAX_PAYLOAD
+MessageType = packets.Type
 
 
 class CodingMode(IntEnum):
@@ -104,59 +91,17 @@ def make_control_packet(
 
 
 def pack_packet(packet: Packet) -> bytes:
-    """Serialize a Packet into bytes (swap with Student 2's header builder later)."""
     h = packet.header
-    return (
-        _HEADER_STRUCT.pack(
-            int(h.msg_type),
-            h.source_id,
-            h.destination_id,
-            h.session_id,
-            h.seq_num,
-            h.total_packets,
-            h.payload_length,
-            int(h.coding_mode),
-        )
-        + packet.payload
-    )
+    return packets.build_packet(h.msg_type, h.source_id, h.destination_id,
+                                h.session_id, h.seq_num, h.total_packets,
+                                packet.payload, h.coding_mode)
 
 
 def unpack_packet(raw: bytes) -> Packet:
-    """Deserialize bytes into a Packet (swap with Student 2's header parser later)."""
-    if len(raw) < _HEADER_STRUCT.size:
-        raise ValueError("Packet shorter than header size")
-
-    (
-        msg_type_val,
-        source_id,
-        destination_id,
-        session_id,
-        seq_num,
-        total_packets,
-        payload_length,
-        coding_mode_val,
-    ) = _HEADER_STRUCT.unpack_from(raw, 0)
-
-    if payload_length > MAX_PAYLOAD_BYTES:
-        raise ValueError(f"Invalid payload length: {payload_length}")
-
-    payload = raw[_HEADER_STRUCT.size :]
-    if len(payload) != payload_length:
-        raise ValueError(f"Expected {payload_length} payload bytes, got {len(payload)}")
-
-    return Packet(
-        header=PacketHeader(
-            msg_type=MessageType(msg_type_val),
-            source_id=source_id,
-            destination_id=destination_id,
-            session_id=session_id,
-            seq_num=seq_num,
-            total_packets=total_packets,
-            payload_length=payload_length,
-            coding_mode=CodingMode(coding_mode_val),
-        ),
-        payload=payload,
-    )
+    h, payload = packets.parse_packet(raw)
+    return Packet(PacketHeader(h.kind, h.source, h.destination, h.session,
+                               h.sequence, h.total, h.length, CodingMode(h.mode)),
+                  payload)
 
 
 class PacketTransport(Protocol):

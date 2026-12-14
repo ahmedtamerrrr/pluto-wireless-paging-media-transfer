@@ -1,6 +1,6 @@
 # Team 5, Student 2: Measurements
 
-Needs `team1.py` and Team 4's `team4_packets.py` in the same folder, plus matplotlib.
+Needs `team1.py` and Team 4's `packet_handling.py` in the same folder, plus matplotlib.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install matplotlib
@@ -17,7 +17,7 @@ with retries off and repeatable noise, and writes to `output/team5/`:
 - `audio/`: received speech at the same SNRs (listen to the gaps)
 - `sweep.csv`: every number, one row per SNR and mode
 - `summary.txt`: SNR needed for 1 % packet loss and complete media, coding gain,
-  airtime cost and the SNR where uncoded overtakes coded in useful data rate
+  airtime cost and tested loss thresholds
 
 ## What is measured
 
@@ -34,18 +34,20 @@ with retries off and repeatable noise, and writes to `output/team5/`:
 with one wrong-but-CRC-passing packet and one stale-session packet, must give
 61/64 tiles, 40 ms of missing speech, 3 CRC failures, 1 rejection and 1 undetected error.
 
-## Stand-in radio chain
+## Integrated link
 
-Teams 2 and 3 have not delivered yet, so `team5_standin_link.py` provides
-CRC-32, a rate-1/2 K=7 (133, 171) convolutional code with soft Viterbi decoding,
-BPSK and complex AWGN at Es/N0 = SNR, one sample per symbol. The header is always
-rate 1/2. To use the real chain, pass your own function to `run_sweep`:
+The sweep starts a fresh local PAGE/READY session for each mode and Es/N0 point.
+Control frames use clean BPSK. Team 5 applies the carrier offset and complex
+Gaussian noise to complete media waveforms, including preambles and headers.
+Es/N0 is energy per active BPSK symbol divided by complex noise power per sample.
+The simulator converts this to sample SNR using active symbols / frame samples.
+The code uses Team 2's terminated K=3 (7,5) convolutional encoder and hard
+Viterbi decoder, Team 3's synchronization and Team 4's session checks.
+The historical stand-in is unused by the integrated sweep.
 
-```python
-link(packets, snr_db, mode, rng) -> list of results with
-    .rx_packet (header + payload after decoding), .crc_ok, .airtime_s,
-    optional .raw_bit_errors and .raw_bits (channel errors before decoding)
-```
-
-Over the air, use `airtime_from_samples(len(tx_iq))` for airtime and repeat the
-measurement at each TX power setting instead of an SNR value.
+Frame losses include missing synchronization, unusable headers and truncated
+payloads. They count toward packet loss and are excluded from BER. Raw BER
+includes payload CRC and coding bits, excluding the protected header.
+Residual BER compares decoded media bytes before CRC rejection. Airtime counts
+all transmitted media samples, including guards, headers and preambles.
+The threshold estimates depend on the chosen grid and random seed.

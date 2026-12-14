@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pluto Lab · Media link</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:,">
+<header><div class="wrap bar">
+<div class="brand"><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#096c61"/><path d="M8 20h4l3-9 5 18 5-18 3 9h4" stroke="white" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.5" fill="none"/></svg>Pluto Lab</div>
+<nav><button data-role="simulate" aria-pressed="true">Simulation</button><button data-role="voice">Live voice</button><button data-role="send">Send</button><button data-role="receive">Receive</button></nav>
+<span class="tag">Software link</span>
+</div></header>
+<main class="wrap">
+<div class="heading"><div><h1 id="title">Channel simulation</h1><p id="intro">Compare the same picture and speech with and without error correction.</p></div>
+<div id="stamp">Example · 16-QAM · 18 dB · 5 kHz</div></div>
+<fieldset id="radio">
+<label>Modulation<select id="mod"><option>BPSK</option><option>QPSK</option><option selected>16-QAM</option><option>64-QAM</option></select></label>
+<label>Code rate<select id="rate"><option>1/2</option><option selected>2/3</option><option>3/4</option></select></label>
+<label>Raw data rate<select id="gross"></select></label>
+<div class="rates"><small id="symbols"></small><strong id="net"></strong></div>
+</fieldset>
+<dialog id="zoom"><div class="row"><strong id="zoomTitle"></strong><button id="closeZoom">Close</button></div><img id="expanded" alt="Enlarged picture"></dialog>
+<div class="layout">
+<aside>
+<fieldset id="controls">
+<section id="media">
+<div class="row"><h2>Source media</h2><button class="link" id="reset">Reset</button></div>
+<div class="row file"><img id="thumb" alt="Source picture"><div><strong id="photoName">Campus photo</strong><small id="dimensions"></small></div><button id="photoBtn">Change</button></div>
+<div class="quality"><label>Long edge<select id="edge"><option value="128">128 px</option><option value="256">256 px</option><option selected value="320">320 px</option><option value="512">512 px</option></select></label>
+<label>Image format<select id="format"><option>Color</option><option>Grayscale</option></select></label></div>
+<small id="cost"></small>
+<input type="file" id="photo" accept="image/jpeg,image/png,image/webp" hidden>
+<div class="row"><strong id="audioName">Speech</strong><button id="audioBtn">Upload</button><button id="record">Record</button></div>
+<input type="file" id="audio" accept="audio/*" hidden>
+<div id="original"></div>
+</section>
+<section id="voiceOptions" hidden>
+<h2>Live input</h2>
+<label class="row">Source<select id="voiceSource"><option>Sample loop</option><option>Microphone</option></select></label>
+<label class="row">Speech<select id="voiceCoding"><option value="1">Coded</option><option value="0">Uncoded</option></select></label>
+<p>Use headphones with the microphone to prevent feedback.</p>
+</section>
+<section id="channel">
+<h2>Channel settings</h2>
+<label class="row" for="snr">Signal to noise (Es/N₀)<output id="db">18 dB</output></label>
+<input id="snr" type="range" min="-5" max="35" value="18">
+<div class="row ends"><small>−5 dB · Noisy</small><small>35 dB · Clean</small></div>
+<label class="row" for="offset">Frequency offset<select id="offset"><option value="0">0 kHz</option><option value="2500">2.5 kHz</option><option value="5000" selected>5 kHz</option><option value="10000">10 kHz</option></select></label>
+</section>
+<section id="network" hidden>
+<h2 id="networkTitle">Receiver</h2>
+<label id="ipLabel" for="ip">Receiver IPv4 address</label>
+<input type="text" id="ip" value="127.0.0.1" list="addresses" autocomplete="off"><datalist id="addresses"></datalist>
+<label class="row" id="codingLabel">Payload<select id="coding"><option value="1">Coded</option><option value="0">Uncoded</option></select></label>
+<p>TCP port 5050 · Use the updated app on both laptops on a trusted network.</p>
+</section>
+</fieldset>
+<button id="run">▶ &nbsp; Run comparison</button>
+<button id="stop" hidden>Stop listening</button>
+<progress id="meter" max="100" value="0" hidden></progress>
+<div id="status" role="status"></div>
+</aside>
+<div id="display"></div>
+</div>
+<footer><span>Protected BPSK header · CRC-32</span><span>Click a picture to enlarge it</span></footer>
+</main>
+<script src="app.js"></script><script src="voice.js"></script>
+</html>

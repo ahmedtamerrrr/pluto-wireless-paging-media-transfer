@@ -84,7 +84,10 @@ def bits_to_bytes(bits) -> bytes:
 
 
 # ======================================================= STUDENT 1: TX =====
-def modulate(bits, amplitude=0.7, guard_symbols=8):
+GUARD_SYMBOLS = 8
+
+
+def modulate(bits, amplitude=0.7, guard_symbols=GUARD_SYMBOLS):
     """
     bits -> complex64 I/Q samples at FS.
 

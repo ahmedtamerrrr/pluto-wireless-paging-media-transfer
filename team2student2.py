@@ -89,8 +89,8 @@ def viterbi_decode(coded_bits: list[int], num_info_bits: int | None = None) -> l
     survivors = []
 
     for t in range(num_steps):
-        r1 = coded_bits[2 * t] & 1
-        r2 = coded_bits[2 * t + 1] & 1
+        r1 = coded_bits[2 * t]  # -1 means punctured (no branch evidence)
+        r2 = coded_bits[2 * t + 1]
 
         next_metric = [inf] * 4
         step_survivors = [None] * 4
@@ -106,7 +106,7 @@ def viterbi_decode(coded_bits: list[int], num_info_bits: int | None = None) -> l
             for bit in (0, 1):
                 out1 = bit ^ state1 ^ state2
                 out2 = bit ^ state2
-                branch_metric = (r1 ^ out1) + (r2 ^ out2)
+                branch_metric = (0 if r1 == -1 else r1 ^ out1) + (0 if r2 == -1 else r2 ^ out2)
 
                 next_state1 = bit
                 next_state2 = state1
