@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pluto Lab · Media link</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:,">
+<header><div class="wrap bar">
+<div class="brand"><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#096c61"/><path d="M8 20h4l3-9 5 18 5-18 3 9h4" stroke="white" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.5" fill="none"/></svg>Pluto Lab</div>
+<nav><button data-role="simulate" aria-pressed="true">Simulation</button><button data-role="rf" aria-pressed="false">1 SDR Test</button></nav>
+<span class="tag">Software link</span>
+</div></header>
+<main class="wrap">
+<div class="heading"><div><h1 id="title">Channel simulation</h1><p id="intro">Compare the same picture and speech with and without error correction.</p></div>
+<div id="stamp">Example · 16-QAM · 18 dB · 5 kHz</div></div>
+<fieldset id="radio">
+<label>Modulation<select id="mod"><option>BPSK</option><option>QPSK</option><option selected>16-QAM</option><option>64-QAM</option></select></label>
+<label>Code rate<select id="rate"><option>1/2</option><option selected>2/3</option><option>3/4</option></select></label>
+<label>Raw data rate<select id="gross"></select></label>
+<div class="rates"><small id="symbols"></small><strong id="net"></strong></div>
+</fieldset>
+<dialog id="zoom"><div class="row"><strong id="zoomTitle"></strong><button id="closeZoom">Close</button></div><img id="expanded" alt="Enlarged picture"></dialog>
+<div class="layout" id="simulation">
+<aside>
+<fieldset id="controls">
+<section id="media">
+<div class="row"><h2>Source media</h2><button class="link" id="reset">Reset</button></div>
+<div class="row file"><img id="thumb" alt="Source picture"><div><strong id="photoName">Campus photo</strong><small id="dimensions"></small></div><button id="photoBtn">Change</button></div>
+<div class="quality"><label>Long edge<select id="edge"><option value="128">128 px</option><option value="256">256 px</option><option selected value="320">320 px</option><option value="512">512 px</option></select></label>
+<label>Image format<select id="format"><option>Color</option><option>Grayscale</option></select></label></div>
+<small id="cost"></small>
+<input type="file" id="photo" accept="image/jpeg,image/png,image/webp" hidden>
+<div class="row"><strong id="audioName">Speech</strong><button id="audioBtn">Upload</button><button id="record">Record</button></div>
+<input type="file" id="audio" accept="audio/*" hidden>
+<div id="original"></div>
+</section>
+<section id="channel">
+<h2>Channel settings</h2>
+<label class="row" for="snr">Signal to noise (Es/N₀)<output id="db">18 dB</output></label>
+<input id="snr" type="range" min="-5" max="35" value="18">
+<div class="row ends"><small>−5 dB · Noisy</small><small>35 dB · Clean</small></div>
+<label class="row" for="offset">Frequency offset<select id="offset"><option value="0">0 kHz</option><option value="2500">2.5 kHz</option><option value="5000" selected>5 kHz</option><option value="10000">10 kHz</option></select></label>
+</section>
+</fieldset>
+<button id="run">▶ &nbsp; Run comparison</button>
+<button id="stop" hidden>Stop listening</button>
+<progress id="meter" max="100" value="0" hidden></progress>
+<div id="status" role="status"></div>
+</aside>
+<div id="display"></div>
+</div>
+<section id="rf-test" class="layout" hidden>
+<aside><form id="rf-form">
+<h2>Transmit data</h2>
+<label>Text (up to 32 KiB)<textarea id="rf-text" rows="3">Hello GUC from Pluto</textarea></label>
+<label>Or upload a photo or file<input id="rf-file" type="file"></label><small>Regular files up to 32 KiB. Select a larger size for more photo detail in tile mode.</small>
+<label><input id="rf-tiled" type="checkbox" checked> Use gray tiles for parts of a photo that fail CRC</label>
+<label>Photo size in tile mode<select id="rf-photo-size">
+<option value="64">64 × 64 · 64 packets</option>
+<option value="128">128 × 128 · 256 packets</option>
+<option value="192">192 × 192 · 576 packets</option>
+<option value="256">256 × 256 · 1,024 packets</option>
+</select></label>
+<label>RF center frequency (MHz)<input id="rf-frequency" type="number" min="325" max="3800" step="any" required></label>
+<p>Connect TX directly to RX with a 50 Ω SMA cable. The app checks transmit attenuation before enabling RF. Use an approved bench frequency.</p>
+<label><input id="rf-confirm" type="checkbox" required> The TX-to-RX cable is connected and this frequency is approved for the test.</label>
+<button id="rf-run">Transmit and receive</button>
+<p id="rf-status" role="status"></p>
+</form></aside>
+<section class="guide"><h2>Measured result</h2><p id="rf-result">Run a test to see the received data, CRC and RX peak level.</p>
+<div class="rf-photo-pair"><figure id="rf-original-figure" hidden><img id="rf-original" alt="Original prepared for transmission"><figcaption>Original prepared for the test</figcaption></figure><figure id="rf-image-figure" hidden><img id="rf-image" alt="Photo reconstructed from the received packets"><figcaption>Received through the Pluto</figcaption></figure></div><pre id="rf-payload" hidden></pre><a id="rf-save" download="received.bin" hidden>Save received data</a></section>
+<section class="guide" aria-labelledby="rf-photo-sweep-title">
+<h2 id="rf-photo-sweep-title">2450 MHz photo sweep</h2>
+<p id="rf-photo-sweep-summary"></p>
+<div id="rf-photo-sweep" class="rf-photo-gallery"></div>
+</section>
+<section class="guide" aria-labelledby="rf-sweep-title">
+<h2 id="rf-sweep-title">2450 MHz measured sweep</h2>
+<p id="rf-sweep-summary"></p>
+<div class="rf-sweep-scroll"><table class="rf-sweep-table">
+<thead><tr><th scope="col">Modulation</th><th scope="col">Code rate</th><th scope="col">Packets passed</th><th scope="col">RX peaks (dBFS)</th><th scope="col">Result</th></tr></thead>
+<tbody id="rf-sweep-rows"></tbody>
+</table></div>
+</section>
+</section>
+<footer><span>Protected BPSK header · CRC-32</span><span>Click a picture to enlarge it</span></footer>
+</main>
+<script src="app.js"></script><script src="rf.js"></script>
+</html>

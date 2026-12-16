@@ -1,0 +1,225 @@
+{
+  "frequency_hz": 2450000000,
+  "baud": 100000,
+  "tx_bytes": 20,
+  "runs_per_combination": 2,
+  "measured_at": "2026-12-16T14:25:08.409895+00:00",
+  "rows": [
+    {
+      "modulation": "BPSK",
+      "rate": "1/2",
+      "runs": [
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.9
+        },
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.6
+        }
+      ]
+    },
+    {
+      "modulation": "BPSK",
+      "rate": "2/3",
+      "runs": [
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.6
+        },
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.8
+        }
+      ]
+    },
+    {
+      "modulation": "BPSK",
+      "rate": "3/4",
+      "runs": [
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.7
+        },
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.5
+        }
+      ]
+    },
+    {
+      "modulation": "QPSK",
+      "rate": "1/2",
+      "runs": [
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.5
+        },
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.7
+        }
+      ]
+    },
+    {
+      "modulation": "QPSK",
+      "rate": "2/3",
+      "runs": [
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.7
+        },
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.6
+        }
+      ]
+    },
+    {
+      "modulation": "QPSK",
+      "rate": "3/4",
+      "runs": [
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.4
+        },
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.5
+        }
+      ]
+    },
+    {
+      "modulation": "16-QAM",
+      "rate": "1/2",
+      "runs": [
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.9
+        },
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.7
+        }
+      ]
+    },
+    {
+      "modulation": "16-QAM",
+      "rate": "2/3",
+      "runs": [
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.6
+        },
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.6
+        }
+      ]
+    },
+    {
+      "modulation": "16-QAM",
+      "rate": "3/4",
+      "runs": [
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.8
+        },
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.9
+        }
+      ]
+    },
+    {
+      "modulation": "64-QAM",
+      "rate": "1/2",
+      "runs": [
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.7
+        },
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.4
+        }
+      ]
+    },
+    {
+      "modulation": "64-QAM",
+      "rate": "2/3",
+      "runs": [
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.6
+        },
+        {
+          "passed": true,
+          "detail": "CRC passed and payload matched exactly",
+          "attempts": 1,
+          "peak_dbfs": -23.6
+        }
+      ]
+    },
+    {
+      "modulation": "64-QAM",
+      "rate": "3/4",
+      "runs": [
+        {
+          "passed": false,
+          "detail": "Payload CRC failed",
+          "attempts": 4,
+          "peak_dbfs": -23.8
+        },
+        {
+          "passed": false,
+          "detail": "Payload CRC failed",
+          "attempts": 4,
+          "peak_dbfs": -23.7
+        }
+      ]
+    }
+  ]
+}

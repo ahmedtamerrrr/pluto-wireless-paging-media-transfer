@@ -1,3 +1,7 @@
+# Pluto Lab final application
+
+The current interface, one-SDR coax test, and measured 2450 MHz results are in [final-project](final-project/README.md). Run `python final-project/run_simulation.py` from this repository root.
+
 # Pluto wireless paging and media transfer
 
 ## Quick start
